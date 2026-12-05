@@ -4053,8 +4053,14 @@ function buildWAPreview() {
 function openReportBanquet() {
   const d = val('f-date'); // "YYYY-MM-DD"
   const month = d ? monthName(d) : '';
+  const year  = d ? d.slice(0, 4) : '';
   const base = 'https://lotus-garden-hotel.github.io/Report/report_bqt.html';
-  const url  = month ? base + '?month=' + encodeURIComponent(month) : base;
+  // [MULTI-YEAR 2026-12-05] Teruskan tahun dari tanggal form — sebelumnya hanya
+  // bulan yang dikirim sehingga report selalu menampilkan tahun default-nya.
+  const qs = [];
+  if (month) qs.push('month=' + encodeURIComponent(month));
+  if (/^\d{4}$/.test(year)) qs.push('year=' + year);
+  const url  = qs.length ? base + '?' + qs.join('&') : base;
   window.open(url, '_blank');
 }
 
