@@ -1514,6 +1514,36 @@ async function getDeviceInfo() {
   _cachedDeviceInfo = await _getDeviceInfo();
   return _cachedDeviceInfo;
 }
+
+// ══ BACK NAV (patch 2026-12-05): back/geser kembali tidak langsung menutup aplikasi ══
+// Pola sama seperti Lotus CMS: overlay terbuka → back menutup overlay (kembali ke
+// Home/grid); di Home, back pertama memunculkan peringatan "Geser sekali lagi
+// untuk keluar" dan back kedua dalam 2,5 detik baru keluar aplikasi.
+const _bnOv=()=>['popup','stats-overlay','venue-order-overlay'].some(id=>{const el=document.getElementById(id);return el&&el.classList.contains('show');});
+let _bnArmedAt=0,_bnSuppress=false;
+function _bnPush(){try{history.pushState({mvbn:1},'');}catch(_){}}
+function _bnWrapOpen(fn){return function(){const was=_bnOv();const r=fn.apply(this,arguments);if(!was&&_bnOv())_bnPush();return r;};}
+function _bnWrapClose(fn){return function(){const was=_bnOv();const r=fn.apply(this,arguments);if(was&&!_bnOv()){_bnSuppress=true;try{history.back();}catch(_){}}return r;};}
+openEvs=_bnWrapOpen(openEvs);
+openAvail=_bnWrapOpen(openAvail);
+openStatDrawer=_bnWrapOpen(openStatDrawer);
+openVenueOrder=_bnWrapOpen(openVenueOrder);
+closePopup=_bnWrapClose(closePopup);
+closeStatDrawer=_bnWrapClose(closeStatDrawer);
+closeVenueOrderDirect=_bnWrapClose(closeVenueOrderDirect);
+window.addEventListener('popstate',()=>{
+  if(_bnSuppress){_bnSuppress=false;return;}
+  if(_bnOv()){
+    ['popup','stats-overlay','venue-order-overlay'].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.remove('show');});
+    return;
+  }
+  const now=Date.now();
+  if(now-_bnArmedAt<2500){try{history.back();}catch(_){} return;}
+  _bnArmedAt=now;
+  toast('Geser sekali lagi untuk keluar');
+  _bnPush();
+});
+try{history.replaceState({mvbn:0},'');history.pushState({mvbn:1},'');}catch(_){}
 </script>
 <!-- ══ VENUE ORDER POPUP ════════════════════════════════════════════ -->
 <div id="venue-order-overlay" onclick="closeVenueOrder(event)">
