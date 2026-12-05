@@ -1907,6 +1907,7 @@ function hardResetLogin() {
     // Hapus config lama yang mungkin punya GAS URL salah
     localStorage.removeItem('banquet_elite_config');
     localStorage.removeItem('banquet_master_cfg_v4');
+    _accessCacheClear(); // [FIX-LOGIN] reset darurat ikut membersihkan cache akses
     // Reset auth state
     _authVerified  = false;
     _authInFlight  = false;
@@ -3256,16 +3257,11 @@ async function initAppData() {
   // Load scanner setelah badge
   loadScanner(activeTab);
 
-  // [PERF] Prefetch semua bulan di background setelah login
-  const role = window._userRole || '';
-  if (role === 'MANAGER' || role === 'ADMIN') {
-    setTimeout(() => {
-      if (!_custAllRows) {
-        console.log('[PERF] Background prefetch customer data...');
-        _prefetchCustData();
-      }
-    }, 2000);
-  }
+  // [FIX-PERF 2026-12-05] Prefetch data customer 12 bulan tidak lagi dijalankan
+  // otomatis setelah login (sebelumnya khusus role MANAGER/ADMIN, 2 detik setelah
+  // masuk). Data kini dimuat on-demand saja — pemicunya sudah ada di
+  // openCustHistory() dan searchCustomer() — agar page tidak menarik seluruh
+  // data booking setahun ke perangkat tanpa diminta.
 
   // [FIX-PREFILL] Baca URL params setelah auth + config siap
   // Dipanggil di sini agar dropdown venue sudah terisi oleh applyConfig()
