@@ -318,6 +318,7 @@ body.light-mode .vc-m .vlb{color:rgba(0,0,0,.55);}
   width:100%;text-align:center;}
 .vtm{white-space:nowrap;font-size:9.5px;letter-spacing:-.03em;flex-shrink:0;}
 .vst{flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+.vc-c .vnm,.vc-t .vnm{font-size:11.5px;}
 /* POLISH: skeleton loading */
 .skel{padding:6px;}
 .skel-row{display:flex;gap:3px;margin-bottom:3px;}
@@ -755,13 +756,18 @@ async function gas(params){
 function _cacheKey(){const u=_auth&&_auth.currentUser;return 'cv_cache_v1_'+(u?u.uid:'anon')+'_'+getSelYear();}
 function _cacheSave(){try{localStorage.setItem(_cacheKey(),JSON.stringify({ts:Date.now(),rows:_rows}));}catch(_){}}
 function _cacheLoad(){try{const raw=localStorage.getItem(_cacheKey());if(!raw)return false;const c=JSON.parse(raw);if(!c||!c.rows||!Object.keys(c.rows).length)return false;_rows=c.rows;return true;}catch(_){return false;}}
+let _fetchOk=0,_fetchFail=0;
+function _errPanel(){document.getElementById('tbl-container').innerHTML='<div style="padding:48px 24px;text-align:center;color:var(--dim)"><div style="font-size:34px;margin-bottom:10px">\u{1F4E1}</div><div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:6px">Data gagal dimuat</div><div style="font-size:12px;margin-bottom:16px">Periksa koneksi internet, lalu coba lagi.</div><button onclick="loadData()" style="background:var(--gold);color:#111;border:none;padding:10px 22px;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer">\u21BB Coba Lagi</button></div>';}
+window.addEventListener('online',()=>{if(_fetchOk===0&&_av)loadData();});
 function _skeletonHTML(){let r='';for(let i=0;i<8;i++){r+='<div class="skel-row"><div class="skel-c skel-d"></div><div class="skel-c skel-v"></div><div class="skel-c skel-v"></div><div class="skel-c skel-v"></div><div class="skel-c skel-v"></div></div>';}return '<div class="skel">'+r+'</div>';}
 
 // ══ LOAD DATA — Priority: bulan aktif dulu, sisanya background ══
 async function loadData(){
   // POLISH: ada cache → render instan tanpa layar loading; tidak ada → skeleton
-  if(_cacheLoad()){_buildVenues();_updateVenueDd();renderTable();_cacheSave();}
+  const _hadCache=_cacheLoad();
+  if(_hadCache){_buildVenues();_updateVenueDd();renderTable();_cacheSave();}
   else if(!document.querySelector('#tbl-container table')){document.getElementById('tbl-container').innerHTML=_skeletonHTML();}
+  _fetchOk=0;_fetchFail=0;
   showLoad();
   const now=new Date();const curMi=now.getMonth();
   const priority=[-1,0,1].map(d=>(curMi+d+12)%12);
@@ -770,6 +776,7 @@ async function loadData(){
     // Tahap 1: 3 bulan prioritas → render segera + tampilkan jam
     await Promise.all(priority.map(mi=>_fetchMonth(mi)));
     _buildVenues();_updateVenueDd();renderTable();_cacheSave();
+    if(_fetchOk===0){if(_hadCache)toast('\u26A0 Gagal memperbarui \u2014 menampilkan data tersimpan');else _errPanel();}
     // Jam langsung muncul setelah tahap 1 (tidak perlu tunggu background)
     const _setSync=()=>{
       const n=new Date();
@@ -783,6 +790,8 @@ async function loadData(){
       await Promise.all(background.slice(i,i+3).map(mi=>_fetchMonth(mi)));
     }
     _buildVenues();_updateVenueDd();renderTable();_cacheSave();
+    if(_fetchOk===0&&!_hadCache)_errPanel();
+    else if(_fetchFail>0)toast('\u26A0 '+_fetchFail+' bulan gagal dimuat \u2014 data mungkin belum lengkap');
     _setSync(); // update jam lagi setelah semua selesai
   }catch(e){toast('⚠ '+e.message);console.error(e);}
   hideLoad();
@@ -790,8 +799,9 @@ async function loadData(){
 async function _fetchMonth(mi){
   const sheetName=MONTHS[mi];
   try{const res=await gas({action:'READ_MONTH',sheetName});
-    if(res.ok&&res.rows)_rows[sheetName]=res.rows.filter(r=>r.customer&&r.customer.trim());
-  }catch(e){console.warn('Failed:',sheetName,e);}
+    if(res.ok&&res.rows){_rows[sheetName]=res.rows.filter(r=>r.customer&&r.customer.trim());_fetchOk++;}
+    else _fetchFail++;
+  }catch(e){_fetchFail++;console.warn('Failed:',sheetName,e);}
 }
 function _buildVenues(){
   // Mulai dari VENUES_DEFAULT agar venue 0% booking tetap tampil dari awal
@@ -949,7 +959,7 @@ function renderTable(){
   // ── Stats per venue ──
   const vs={};
   visVenues.forEach(v=>vs[v]={c:0,t:0,d:0,occ:0});
-  let tK=0,tT=0,tC=0,tD=0,tCF=0;
+  let tK=0,tT=0,tC=0,tD=0,tCF=0,tNS=0;
   const totalSlots=days.length;
   // Vacant: hitung hanya dari hari ini ke depan
   const todayDate=new Date(today.getFullYear(),today.getMonth(),today.getDate());
@@ -966,6 +976,7 @@ function renderTable(){
         if(s==='CONFIRM'){tC++;vs[v].c++;vs[v].occ++;}
         else if(s==='TENTATIVE'){tT++;vs[v].t++;vs[v].occ++;}
         else if(s==='DONE'){tD++;vs[v].d++;vs[v].occ++;}
+        else if(!s||s==='N/S'||s==='NS'||s==='NO STATUS'){tNS++;}
         // CANCEL, POSTPONE, DIPINJAM, N/S tidak dihitung occ
       });
       if(evs.length>1&&hasOverlap(evs))tCF++;
@@ -1069,6 +1080,7 @@ function renderTable(){
   sum.innerHTML=`<strong style="color:var(--text)">${label}</strong>
     <span style="color:var(--green);font-weight:700">✓ ${tK} kosong</span>
     ${tCF?`<span style="color:var(--amber);font-weight:700;animation:dbl 1.4s infinite">⚡ ${tCF} double booking</span>`:''}
+    ${tNS?`<span style="color:#9aa3b2;font-weight:700">— N/S ${tNS} · belum ada status</span>`:''}
     <span style="margin-left:auto;font-size:9px;color:var(--dim)">${days.length}hr · ${_venues.length}venue · ${tC+tT+tD}evt</span>`;
 
   // Bottom bar
