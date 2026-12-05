@@ -1530,7 +1530,117 @@ const FIREBASE_CONFIG = {
 firebase.initializeApp(FIREBASE_CONFIG);
 const _auth     = firebase.auth();
 const _provider = new firebase.auth.GoogleAuthProvider();
-_provider.setCustomParameters({ prompt: 'select_account' });
+// [FIX-LOGIN 2026-12-05] Samakan dengan venue.html: persistensi LOCAL eksplisit
+// agar sesi login Google pasti tersimpan di IndexedDB dan terbawa antar-tab.
+// (Sebelumnya entry.html tidak memasang ini dan bergantung pada fallback SDK,
+//  dan provider memaksa prompt select_account di setiap login.)
+_auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
+
+// ── [FIX-LOGIN] Cache akses terverifikasi ────────────────────────────────────
+// CHECK_ACCESS yang sukses disimpan di localStorage (TTL 12 jam, terikat uid).
+// Tab baru dengan sesi Firebase yang sama langsung masuk dari cache — persis
+// pola stale-while-revalidate di grid venue — sementara CHECK_ACCESS tetap
+// berjalan di latar untuk memvalidasi ulang / mencabut akses bila perlu.
+// Keamanan server tidak berubah: semua aksi tulis tetap diverifikasi GAS
+// dengan idToken asli; cache ini hanya mengatur GATE tampilan.
+const _ACCESS_KEY = 'lg_access_v1';
+const _ACCESS_TTL = 12 * 60 * 60 * 1000;
+function _accessCacheRead(user) {
+  try {
+    const c = JSON.parse(localStorage.getItem(_ACCESS_KEY) || 'null');
+    if (!c || !user || c.uid !== user.uid) return null;
+    if (!c.ts || (Date.now() - c.ts) > _ACCESS_TTL) return null;
+    return c;
+  } catch(_) { return null; }
+}
+function _accessCachePeek() {
+  try {
+    const c = JSON.parse(localStorage.getItem(_ACCESS_KEY) || 'null');
+    return !!(c && c.ts && (Date.now() - c.ts) <= _ACCESS_TTL);
+  } catch(_) { return false; }
+}
+function _accessCacheWrite(user, res) {
+  try {
+    localStorage.setItem(_ACCESS_KEY, JSON.stringify({
+      uid: user.uid, email: user.email || '',
+      role: res.role || 'STAFF',
+      perms: {
+        canWrite: !!res.canWrite, canDelete: !!res.canDelete,
+        canLogs: !!res.canLogs, canReset: !!res.canReset,
+        canManage: !!res.canManage, canPurge: !!res.canPurge
+      },
+      ts: Date.now()
+    }));
+  } catch(_) {}
+}
+function _accessCacheClear() { try { localStorage.removeItem(_ACCESS_KEY); } catch(_) {} }
+function _applyRoleUI(role) {
+  if (role !== 'STAFF') {
+    const el = document.getElementById('btn-cust-history');
+    if (el) el.style.display = 'flex';
+  }
+  if (role === 'SUPER_ADMIN') {
+    const saRow = document.getElementById('header-sa-row');
+    if (saRow) saRow.classList.add('visible');
+  }
+  const roleBadge = document.getElementById('role-badge');
+  if (roleBadge) {
+    const BADGE = {
+      SUPER_ADMIN: { label:'⚡ SUPER', bg:'rgba(155,89,182,.2)', bd:'rgba(155,89,182,.5)', cl:'#c39bd3' },
+      ADMIN:       { label:'🔧 ADMIN', bg:'rgba(231,76,60,.1)',  bd:'rgba(231,76,60,.35)', cl:'#e74c3c' },
+      MANAGER:     { label:'👔 MGR',   bg:'rgba(52,152,219,.1)', bd:'rgba(52,152,219,.35)',cl:'#5dade2' },
+      STAFF:       { label:'👤 STAFF', bg:'rgba(100,100,100,.1)',bd:'rgba(100,100,100,.3)',cl:'#888'   },
+    };
+    const b = BADGE[role] || BADGE.STAFF;
+    roleBadge.textContent  = b.label;
+    roleBadge.style.cssText = `display:inline-flex;align-items:center;padding:3px 8px;border-radius:8px;font-size:8px;font-weight:800;letter-spacing:.06em;background:${b.bg};border:1px solid ${b.bd};color:${b.cl};`;
+  }
+}
+async function _bnRevalidate(user, idToken, gate, logoutBtn, errEl) {
+  try {
+    const ctrl  = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000);
+    const gasUrl = window._GAS || GAS_URL_AUTH;
+    const _di = await getDeviceInfo();
+    const checkUrl = gasUrl + '?' + new URLSearchParams({
+      action:'CHECK_ACCESS', idToken, from:'entry',
+      ip:_di.ip, browser:_di.browser, os:_di.os, device:_di.device
+    });
+    const resp = await fetch(checkUrl, { redirect:'follow', signal:ctrl.signal });
+    clearTimeout(timer);
+    const res = await resp.json();
+    if (res && res.ok && res.allowed) { _accessCacheWrite(user, res); return; }
+    if (res && !res.allowed) {
+      // Akses dicabut di server — kunci lagi
+      _accessCacheClear();
+      _authVerified = false;
+      try { errEl.textContent = '⚠ Akun tidak diizinkan akses sistem ini.'; errEl.classList.add('show'); } catch(_){}
+      gate.style.display = 'flex'; gate.classList.remove('hide');
+      logoutBtn.style.display = 'none';
+      _auth.signOut();
+    }
+    // Error jaringan/timeout: sesi dari cache dibiarkan (toleran offline)
+  } catch(_) { /* toleran: jangan kunci user karena jaringan */ }
+}
+function _bnAccessFastPath(user, gate, logoutBtn, errEl) {
+  const c = _accessCacheRead(user);
+  if (!c) return false;
+  _authVerified = true;
+  window._userRole  = c.role;
+  window._userPerms = c.perms;
+  gate.classList.add('hide');
+  setTimeout(() => { gate.style.display = 'none'; }, 500);
+  logoutBtn.style.display = 'flex';
+  try { errEl.textContent = ''; errEl.classList.remove('show'); } catch(_){}
+  _applyRoleUI(c.role);
+  user.getIdToken(false).then(tok => {
+    window._cachedToken    = tok;
+    window._tokenFetchedAt = Date.now();
+    _bnRevalidate(user, tok, gate, logoutBtn, errEl);
+  }).catch(() => {});
+  initAppData();
+  return true;
+}
 
 // Tangani hasil redirect (mobile) — HARUS ada .then() agar sesi terbaca
 _auth.getRedirectResult().then(result => {
@@ -1574,14 +1684,20 @@ _auth.onAuthStateChanged(async user => {
     // Jangan langsung tampilkan gate — tunggu 2.5s dulu
     // (redirect result butuh waktu diproses browser)
     setTimeout(() => {
-      if (!_authVerified && !_authInFlight && !_auth.currentUser) {
+      // [FIX-LOGIN] Toleransi diperpanjang (2,5s → 6s) dan gate tidak ditampilkan
+      // bila ada cache akses segar — sesi kemungkinan masih dimuat dari IndexedDB.
+      if (!_authVerified && !_authInFlight && !_auth.currentUser && !_accessCachePeek()) {
         gate.style.display = 'flex';
         gate.classList.remove('hide');
         logoutBtn.style.display = 'none';
       }
-    }, 2500);
+    }, 6000);
     return;
   }
+
+  // [FIX-LOGIN] Jalur cepat: sesi Firebase sama + cache akses segar → langsung
+  // masuk tanpa menunggu jaringan; CHECK_ACCESS tetap divalidasi di latar.
+  if (!_authVerified && _bnAccessFastPath(user, gate, logoutBtn, errEl)) return;
 
   if (_authVerified) return;
   if (_authInFlight) return;
@@ -1631,6 +1747,7 @@ _auth.onAuthStateChanged(async user => {
     if (res.ok && res.allowed) {
       // ✅ Login berhasil
       _authVerified      = true;
+      _accessCacheWrite(user, res); // [FIX-LOGIN] simpan untuk jalur cepat tab berikutnya
       window._cachedToken    = idToken;
       window._tokenFetchedAt = Date.now();
       window._userRole   = res.role || 'STAFF';
@@ -1677,6 +1794,7 @@ _auth.onAuthStateChanged(async user => {
 
     } else if (res.msg && res.msg.includes('tidak terdaftar')) {
       // ❌ Email tidak ada di whitelist
+      _accessCacheClear(); // [FIX-LOGIN]
       _auth.signOut();
       errEl.textContent = '⚠ Akun tidak diizinkan akses sistem ini.';
       errEl.classList.add('show');
@@ -1813,6 +1931,7 @@ function logoutUser() {
     window._tokenFetchedAt = 0;
     _authVerified          = false;
     _authInFlight          = false;
+    _accessCacheClear(); // [FIX-LOGIN] logout harus menghapus jalur cepat
     _auth.signOut();
   }
 }
