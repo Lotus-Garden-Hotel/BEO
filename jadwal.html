@@ -149,12 +149,23 @@ function initPickers(){
   });
   sm.value = now.getMonth();
   sy.value = (now.getFullYear()===2027) ? 2027 : 2026;
-  ["sel-month","sel-year"].forEach(id=>$(id).addEventListener("change",()=>{selectedDay=null;load();}));
+  ["sel-month","sel-year"].forEach(id=>$(id).addEventListener("change",()=>{
+    selectedDay=null;
+    if(tab==="today") setTab("list");
+    load();
+  }));
   ["sel-venue","sel-status","q"].forEach(id=>$(id).addEventListener("input",render));
   document.querySelectorAll(".tabs button").forEach(b=>{
     b.addEventListener("click",()=>{
-      tab=b.dataset.tab;
-      document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));
+      if(b.dataset.tab==="today"){
+        selectedDay=null;
+        $("sel-month").value=now.getMonth();
+        $("sel-year").value=(now.getFullYear()===2027)?2027:2026;
+        setTab("today");
+        load();
+        return;
+      }
+      setTab(b.dataset.tab);
       render();
     });
   });
@@ -167,6 +178,10 @@ function initPickers(){
   $("pin").addEventListener("keydown",e=>{if(e.key==="Enter")submitPin();});
 }
 
+function setTab(t){
+  tab=t;
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x.dataset.tab===t));
+}
 function cacheKey(){ return $("sel-year").value + "-" + $("sel-month").value; }
 
 function showGate(err){
@@ -276,8 +291,7 @@ function render(){
     view.querySelectorAll(".day[data-day]").forEach(el=>{
       el.addEventListener("click",()=>{
         selectedDay = el.dataset.day;
-        tab = "today";
-        document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x.dataset.tab==="today"));
+        setTab("today");
         render();
       });
     });
