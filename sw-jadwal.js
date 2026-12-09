@@ -32,3 +32,18 @@ self.addEventListener("fetch", event => {
       .catch(() => caches.match(event.request))
   );
 });
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil(clients.openWindow("/BEO/jadwal.html"));
+});
+
+self.addEventListener("periodicsync", event => {
+  if (event.tag === "beo-daily") {
+    event.waitUntil(self.registration.showNotification("Check BEO Online", {
+      body: "Ketuk untuk melihat event hari ini.",
+      tag: "beo-daily",
+      data: { url: "/BEO/jadwal.html" }
+    }));
+  }
+});

@@ -117,6 +117,7 @@
     </div>
     <div class="row">
       <button id="btn-refresh" class="icon-btn" title="Muat ulang">⟳</button>
+      <button id="btn-bell" class="icon-btn" title="Notifikasi event jam 06.00">🔔</button>
       <button id="btn-admin" class="icon-btn" title="Panel Admin IT">🛡</button>
       <button id="btn-lock" class="icon-btn" title="Kunci / ganti PIN">🔒</button>
     </div>
@@ -212,6 +213,7 @@ function initPickers(){
   });
   $("btn-wa").addEventListener("click",copyWa);
   $("btn-admin").addEventListener("click",askItPin);
+  $("btn-bell").addEventListener("click",enableNotifications);
   $("btn-pin").addEventListener("click",submitPin);
   $("pin").addEventListener("keydown",e=>{if(e.key==="Enter")submitPin();});
 }
@@ -269,7 +271,7 @@ async function load(fromGate){
     }
     events = Array.isArray(data.events) ? data.events : [];
     cache[key] = events;
-    fillVenueFilter();
+    fillVenueFilter(); maybeNotifyToday();
     if(!fromGate) render();
     return true;
   }catch(e){
@@ -511,7 +513,56 @@ function showAudit(devices){
     +'<div class="actions"><button id="audit-close" class="primary">Tutup</button></div>');
   $("audit-close").addEventListener("click",closeModal);
 }
-initPickers();
+
+// ===== Notifikasi event harian (PWA lokal) =====
+async function showLocalNotification(title, body){
+  if(!("Notification" in window) || Notification.permission!=="granted") return false;
+  try{
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification(title,{body,icon:undefined,badge:undefined,tag:"beo-daily",data:{url:"/BEO/jadwal.html"}});
+    return true;
+  }catch(e){
+    try{ new Notification(title,{body,tag:"beo-daily"}); return true; }catch(_){ return false; }
+  }
+}
+function maybeNotifyToday(){
+  if(!("Notification" in window) || Notification.permission!=="granted") return;
+  const d=new Date();
+  if(d.getHours()<6) return;
+  if(localStorage.getItem("beo_notified_date")===todayISO) return;
+  if(Number($("sel-month").value)!==d.getMonth() || Number($("sel-year").value)!==d.getFullYear()) return;
+  const rows=events.filter(e=>e.date===todayISO);
+  const body=rows.length
+    ? rows.map(e=>(fmtTime(e.time)||"-")+" "+e.company+" ("+e.venue+")").join("\n")
+    : "Tidak ada event hari ini.";
+  showLocalNotification("Check BEO — "+rows.length+" event hari ini", body).then(ok=>{
+    if(ok) localStorage.setItem("beo_notified_date",todayISO);
+  });
+}
+function scheduleDailyNotification(){
+  const d=new Date(); const next=new Date(d);
+  next.setHours(6,0,0,0);
+  if(next<=d) next.setDate(next.getDate()+1);
+  setTimeout(async()=>{
+    delete cache[cacheKey()];
+    await load();
+    maybeNotifyToday();
+    scheduleDailyNotification();
+  }, next-d);
+}
+async function enableNotifications(){
+  if(!("Notification" in window)){ alert("Browser ini tidak mendukung notifikasi."); return; }
+  const perm=await Notification.requestPermission();
+  if(perm!=="granted"){ alert("Izin notifikasi belum diberikan. Aktifkan di pengaturan browser/situs."); return; }
+  localStorage.removeItem("beo_notified_date");
+  await showLocalNotification("Notifikasi Check BEO aktif","Event hari ini akan diberitahukan jam 06.00 saat aplikasi terinstall/terbuka.");
+  maybeNotifyToday();
+  try{
+    const reg=await navigator.serviceWorker.ready;
+    if(reg.periodicSync) await reg.periodicSync.register("beo-daily",{minInterval:12*60*60*1000});
+  }catch(e){}
+}
+initPickers(); scheduleDailyNotification();
 if(pin){
   load(true).then(ok=>{ if(ok){ showApp(); render(); afterUnlock(); } });
 } else {
