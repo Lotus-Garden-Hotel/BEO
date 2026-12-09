@@ -292,7 +292,7 @@ function card(e){
     + '</div>'
     + '<h2>'+esc(e.name)+'</h2>'
     + '<div class="meta">'
-    + '🕐 <b>'+esc(e.time||"-")+'</b>'
+    + '🕐 <b>'+esc(fmtTime(e.time)||"-")+'</b>'
     + ' &nbsp;·&nbsp; 👥 <b>'+esc(e.pax||"-")+' Pax</b>'
     + ' &nbsp;·&nbsp; 🪑 Setup: <b>'+esc(e.setup||"-")+'</b><br>'
     + '📍 '+esc(e.venue)
@@ -358,7 +358,7 @@ async function copyWa(){
   if(!rows.length) text += "\nTidak ada event.";
   rows.forEach((e,i)=>{
     text += "\n" + (i+1) + ". *" + (e.name||"-") + "* (" + (e.status||"-") + ")\n"
-      + "   📍 " + (e.venue||"-") + " · 🕐 " + (e.time||"-") + " · 👥 " + (e.pax||"-") + " Pax\n"
+      + "   📍 " + (e.venue||"-") + " · 🕐 " + (fmtTime(e.time)||"-") + " · 👥 " + (e.pax||"-") + " Pax\n"
       + "   🪑 Setup: " + (e.setup||"-") + " · Sales: " + (e.sales||"-")
       + (e.type ? " · " + e.type : "") + "\n";
   });
