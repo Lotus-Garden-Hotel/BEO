@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jadwal Event BEO — Lotus Garden Hotel Kediri</title>
+<meta name="theme-color" content="#060B18">
+<style>
+  :root{
+    --bg:#060B18; --card:#0F1B2E; --card2:#12233d; --text:#F0F9FF;
+    --muted:#94A3B8; --accent:#06B6D4; --gold:#F59E0B;
+    --ok:#34D399; --warn:#FBBF24; --done:#64748B; --bad:#F87171;
+    --border:rgba(6,182,212,.35);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  header{position:sticky;top:0;background:rgba(6,11,24,.96);backdrop-filter:blur(6px);padding:14px 16px 10px;border-bottom:1px solid var(--border);z-index:10}
+  h1{font-size:20px;margin:0}
+  .sub{font-size:11px;letter-spacing:.12em;color:var(--muted);margin-top:2px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .controls{margin-top:12px}
+  select,input[type=search]{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:9px 10px;font-size:14px}
+  input[type=search]{flex:1;min-width:140px}
+  button{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:9px 12px;font-size:14px;cursor:pointer}
+  button.primary{background:var(--accent);color:#04202b;border-color:var(--accent);font-weight:700}
+  .tabs{display:flex;gap:8px;margin-top:12px}
+  .tabs button{flex:1}
+  .tabs button.active{background:var(--accent);color:#04202b;font-weight:700}
+  main{padding:16px;max-width:860px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+  .card h2{font-size:17px;margin:6px 0 4px}
+  .meta{color:var(--muted);font-size:13px;line-height:1.55}
+  .meta b{color:var(--text)}
+  .badges{display:flex;gap:6px;flex-wrap:wrap}
+  .badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--card2);color:var(--accent);border:1px solid var(--border)}
+  .badge.CONFIRM{color:var(--ok)} .badge.TENTATIVE{color:var(--warn)}
+  .badge.DONE{color:var(--done)} .badge.CANCEL{color:var(--bad)}
+  .empty{text-align:center;color:var(--muted);padding:40px 16px}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .cal .dow{text-align:center;font-size:11px;color:var(--muted);padding:4px 0}
+  .cal .day{background:var(--card);border:1px solid var(--border);border-radius:12px;min-height:56px;padding:6px;cursor:pointer;position:relative}
+  .cal .day.today{border-color:var(--gold)}
+  .cal .day.sel{background:var(--card2);border-color:var(--accent)}
+  .cal .num{font-weight:700;font-size:14px}
+  .cal .cnt{position:absolute;right:6px;bottom:6px;background:var(--accent);color:#04202b;font-size:11px;font-weight:800;border-radius:999px;padding:1px 7px}
+  .cal .blank{background:transparent;border:none;cursor:default}
+  #gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+  #gate .box{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:28px 24px;max-width:340px;width:100%;text-align:center}
+  #gate input{width:100%;text-align:center;font-size:26px;letter-spacing:.4em;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:12px;margin:16px 0}
+  #gate button{width:100%}
+  .err{color:var(--bad);font-size:13px;min-height:18px}
+  .hide{display:none!important}
+  @media print{header .controls,header .tabs,#btn-wa{display:none}body{background:#fff;color:#000}.card{border-color:#999;background:#fff}h1,.card h2{color:#000}.meta{color:#333}}
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <div class="box">
+    <div style="font-size:40px">◆</div>
+    <h1>Jadwal Event BEO</h1>
+    <div class="sub">LOTUS GARDEN HOTEL KEDIRI</div>
+    <p class="meta">Masukkan PIN karyawan untuk melihat jadwal event.</p>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+    <div class="err" id="gate-err"></div>
+    <button class="primary" id="btn-pin">Masuk</button>
+  </div>
+</div>
+
+<header class="hide" id="app-head">
+  <div class="row" style="justify-content:space-between">
+    <div>
+      <h1>Jadwal Event BEO</h1>
+      <div class="sub">LOTUS GARDEN HOTEL KEDIRI · INTERNAL</div>
+    </div>
+    <div class="row">
+      <button id="btn-refresh" title="Muat ulang">⟳</button>
+      <button id="btn-lock" title="Kunci / ganti PIN">🔒</button>
+    </div>
+  </div>
+  <div class="row controls">
+    <select id="sel-month"></select>
+    <select id="sel-year"></select>
+    <input type="search" id="q" placeholder="Cari perusahaan…">
+  </div>
+  <div class="row controls">
+    <select id="sel-venue"><option value="">Semua Venue</option></select>
+    <select id="sel-status">
+      <option value="">Semua Status</option>
+      <option>CONFIRM</option><option>TENTATIVE</option><option>DONE</option>
+    </select>
+    <button id="btn-wa">Salin Ringkasan WA</button>
+  </div>
+  <div class="tabs">
+    <button data-tab="today" class="active">Hari Ini</button>
+    <button data-tab="cal">Kalender</button>
+    <button data-tab="list">Daftar Bulan</button>
+  </div>
+</header>
+
+<main class="hide" id="app-main">
+  <div id="view"></div>
+</main>
+
+<script>
+"use strict";
+const GAS = "https://script.google.com/macros/s/AKfycbx-yE5bs_ZgNeDvEKnXzUmqjV9ScUjQ0vgShnPGLDkSpOqUQlab9RI5nI8mRoeTZ9N0/exec";
+const MONTHS = ["JANUARI","FEBRUARI","MARET","APRIL","MEI","JUNI","JULI","AGUSTUS","SEPTEMBER","OKTOBER","NOVEMBER","DESEMBER"];
+const MONTHS_ID = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const PIN_KEY = "beo_info_pin";
+let pin = localStorage.getItem(PIN_KEY) || "";
+let events = [];
+let tab = "today";
+let selectedDay = null; // ISO yyyy-mm-dd
+const cache = {};
+
+const $ = id => document.getElementById(id);
+const now = new Date();
+const todayISO = toISO(now);
+
+function toISO(d){
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+}
+function esc(s){
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function initPickers(){
+  const sm = $("sel-month"), sy = $("sel-year");
+  MONTHS.forEach((m,i)=>{
+    const o=document.createElement("option"); o.value=i; o.textContent=MONTHS_ID[i]; sm.appendChild(o);
+  });
+  [2026,2027].forEach(y=>{
+    const o=document.createElement("option"); o.value=y; o.textContent=y; sy.appendChild(o);
+  });
+  sm.value = now.getMonth();
+  sy.value = (now.getFullYear()===2027) ? 2027 : 2026;
+  ["sel-month","sel-year"].forEach(id=>$(id).addEventListener("change",()=>{selectedDay=null;load();}));
+  ["sel-venue","sel-status","q"].forEach(id=>$(id).addEventListener("input",render));
+  document.querySelectorAll(".tabs button").forEach(b=>{
+    b.addEventListener("click",()=>{
+      tab=b.dataset.tab;
+      document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));
+      render();
+    });
+  });
+  $("btn-refresh").addEventListener("click",()=>{delete cache[cacheKey()];load();});
+  $("btn-lock").addEventListener("click",()=>{
+    localStorage.removeItem(PIN_KEY); pin=""; showGate("");
+  });
+  $("btn-wa").addEventListener("click",copyWa);
+  $("btn-pin").addEventListener("click",submitPin);
+  $("pin").addEventListener("keydown",e=>{if(e.key==="Enter")submitPin();});
+}
+
+function cacheKey(){ return $("sel-year").value + "-" + $("sel-month").value; }
+
+function showGate(err){
+  $("gate").classList.remove("hide");
+  $("app-head").classList.add("hide");
+  $("app-main").classList.add("hide");
+  $("gate-err").textContent = err || "";
+  $("pin").value = "";
+  setTimeout(()=>$("pin").focus(),50);
+}
+function showApp(){
+  $("gate").classList.add("hide");
+  $("app-head").classList.remove("hide");
+  $("app-main").classList.remove("hide");
+}
+
+async function submitPin(){
+  const v = $("pin").value.trim();
+  if(!v){ $("gate-err").textContent="PIN wajib diisi."; return; }
+  pin = v;
+  const ok = await load(true);
+  if(ok){
+    localStorage.setItem(PIN_KEY, pin);
+    showApp(); render();
+  }
+}
+
+async function load(fromGate){
+  const year = Number($("sel-year").value), month = Number($("sel-month").value);
+  const key = cacheKey();
+  if(cache[key]){ events = cache[key]; if(!fromGate) render(); return true; }
+  if(!fromGate) $("view").innerHTML = '<div class="empty">Memuat jadwal…</div>';
+  try{
+    const res = await fetch(GAS, {
+      method:"POST",
+      headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body: JSON.stringify({action:"READ_EVENTS_INFO", pin, year, month: MONTHS[month]}),
+      redirect:"follow"
+    });
+    const data = await res.json();
+    if(!data.ok){
+      if(fromGate) showGate(data.msg || "PIN salah.");
+      else $("view").innerHTML = '<div class="empty">'+esc(data.msg||"Gagal memuat data.")+'</div>';
+      return false;
+    }
+    events = Array.isArray(data.events) ? data.events : [];
+    cache[key] = events;
+    fillVenueFilter();
+    if(!fromGate) render();
+    return true;
+  }catch(e){
+    if(fromGate) showGate("Gagal terhubung. Periksa internet lalu coba lagi.");
+    else $("view").innerHTML = '<div class="empty">Gagal terhubung. Periksa internet lalu ketuk ⟳.</div>';
+    return false;
+  }
+}
+
+function fillVenueFilter(){
+  const sel = $("sel-venue"), cur = sel.value;
+  const venues = [...new Set(events.map(e=>e.venue).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">Semua Venue</option>' +
+    venues.map(v=>'<option'+(v===cur?' selected':'')+'>'+esc(v)+'</option>').join("");
+}
+
+function filtered(){
+  const q = $("q").value.trim().toLowerCase();
+  const venue = $("sel-venue").value, status = $("sel-status").value;
+  return events.filter(e=>{
+    if(venue && e.venue!==venue) return false;
+    if(status && (e.status||"")!==status) return false;
+    if(q && !((e.name||"")+" "+(e.sales||"")+" "+(e.type||"")).toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a,b)=>(a.dateISO+a.venue).localeCompare(b.dateISO+b.venue));
+}
+
+function card(e){
+  const st = (e.status||"").toUpperCase();
+  return '<article class="card">'
+    + '<div class="badges"><span class="badge">'+esc(e.dateLabel||e.dateISO)+'</span>'
+    + '<span class="badge">'+esc(e.venue)+'</span>'
+    + (st?'<span class="badge '+esc(st)+'">'+esc(st)+'</span>':'')
+    + (e.type?'<span class="badge">'+esc(e.type)+'</span>':'')
+    + '</div>'
+    + '<h2>'+esc(e.name)+'</h2>'
+    + '<div class="meta">'
+    + '🕐 <b>'+esc(e.time||"-")+'</b>'
+    + ' &nbsp;·&nbsp; 👥 <b>'+esc(e.pax||"-")+' Pax</b>'
+    + ' &nbsp;·&nbsp; 🪑 Setup: <b>'+esc(e.setup||"-")+'</b><br>'
+    + '📍 '+esc(e.venue)
+    + (e.package?' &nbsp;·&nbsp; Paket: <b>'+esc(e.package)+'</b>':'')
+    + (e.sales?' &nbsp;·&nbsp; Sales: <b>'+esc(e.sales)+'</b>':'')
+    + '</div></article>';
+}
+
+function render(){
+  const view = $("view");
+  const list = filtered();
+  if(tab==="today"){
+    const day = selectedDay || todayISO;
+    const rows = list.filter(e=>e.dateISO===day);
+    view.innerHTML = '<p class="meta" style="margin:0 0 12px">Event <b>'+esc(dayLabel(day))+'</b> — '+rows.length+' event</p>'
+      + (rows.length ? rows.map(card).join("") : '<div class="empty">Tidak ada event pada tanggal ini.</div>');
+  } else if(tab==="cal"){
+    view.innerHTML = calendarHtml(list);
+    view.querySelectorAll(".day[data-day]").forEach(el=>{
+      el.addEventListener("click",()=>{
+        selectedDay = el.dataset.day;
+        tab = "today";
+        document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x.dataset.tab==="today"));
+        render();
+      });
+    });
+  } else {
+    view.innerHTML = '<p class="meta" style="margin:0 0 12px">'+list.length+' event — '
+      + esc(MONTHS_ID[Number($("sel-month").value)]) + ' ' + esc($("sel-year").value) + '</p>'
+      + (list.length ? list.map(card).join("") : '<div class="empty">Tidak ada event yang cocok.</div>');
+  }
+}
+
+function dayLabel(iso){
+  const d = new Date(iso+"T00:00:00");
+  return d.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+}
+
+function calendarHtml(list){
+  const year = Number($("sel-year").value), month = Number($("sel-month").value);
+  const counts = {};
+  list.forEach(e=>{ counts[e.dateISO]=(counts[e.dateISO]||0)+1; });
+  const first = new Date(year, month, 1);
+  const startDow = (first.getDay()+6)%7; // Senin = 0
+  const days = new Date(year, month+1, 0).getDate();
+  let html = '<div class="cal">'
+    + ["Sen","Sel","Rab","Kam","Jum","Sab","Min"].map(d=>'<div class="dow">'+d+'</div>').join("");
+  for(let i=0;i<startDow;i++) html += '<div class="day blank"></div>';
+  for(let d=1; d<=days; d++){
+    const iso = toISO(new Date(year, month, d));
+    const c = counts[iso]||0;
+    html += '<div class="day'+(iso===todayISO?' today':'')+(iso===selectedDay?' sel':'')+'" data-day="'+iso+'">'
+      + '<span class="num">'+d+'</span>'
+      + (c?'<span class="cnt">'+c+'</span>':'')
+      + '</div>';
+  }
+  return html + '</div><p class="meta" style="margin-top:12px">Ketuk tanggal untuk melihat event hari itu.</p>';
+}
+
+async function copyWa(){
+  const day = selectedDay || todayISO;
+  const rows = filtered().filter(e=>e.dateISO===day);
+  let text = "*JADWAL EVENT BEO — " + dayLabel(day).toUpperCase() + "*\n";
+  if(!rows.length) text += "\nTidak ada event.";
+  rows.forEach((e,i)=>{
+    text += "\n" + (i+1) + ". *" + (e.name||"-") + "* (" + (e.status||"-") + ")\n"
+      + "   📍 " + (e.venue||"-") + " · 🕐 " + (e.time||"-") + " · 👥 " + (e.pax||"-") + " Pax\n"
+      + "   🪑 Setup: " + (e.setup||"-") + " · Sales: " + (e.sales||"-")
+      + (e.type ? " · " + e.type : "") + "\n";
+  });
+  try{
+    await navigator.clipboard.writeText(text);
+    alert("Ringkasan disalin. Tempel di grup WA internal.");
+  }catch(e){
+    prompt("Salin ringkasan ini:", text);
+  }
+}
+
+initPickers();
+if(pin){
+  load(true).then(ok=>{ if(ok){ showApp(); render(); } });
+} else {
+  showGate("");
+}
+</script>
+</body>
+</html>
