@@ -151,6 +151,13 @@ const todayISO = toISO(now);
 function toISO(d){
   return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
 }
+function fmtTime(s){
+  if(!s) return "";
+  let t=String(s).trim();
+  t=t.replace(/(\d{1,2})\s*[:.,']\s*(\d{2})/g,(m,h,mi)=>String(parseInt(h)||0).padStart(2,"0")+"."+mi);
+  t=t.replace(/(\d{2}\.\d{2})\s*[-\u2013\u2014]\s*(\d{2}\.\d{2})/g,"$1\u2013$2");
+  return t;
+}
 function esc(s){
   return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
