@@ -40,7 +40,7 @@
   .card{background:var(--card);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:14px;padding:10px 12px;margin-bottom:8px}
   .card.CONFIRM{border-left-color:var(--ok)} .card.TENTATIVE{border-left-color:var(--warn)}
   .card.DONE{border-left-color:var(--done);opacity:.75} .card.CANCEL{border-left-color:var(--bad);opacity:.6}
-  .card h2{font-size:15px;margin:3px 0 3px;line-height:1.25}
+  .card h2{font-size:15px;margin:3px 0 3px;line-height:1.25;text-transform:uppercase}
   .meta{color:var(--muted);font-size:12.5px;line-height:1.5}
   .meta b{color:var(--text)}
   .badges{display:flex;gap:4px;flex-wrap:wrap}
@@ -376,7 +376,7 @@ async function copyWa(){
   let text = "*JADWAL EVENT BEO — " + dayLabel(day).toUpperCase() + "*\n";
   if(!rows.length) text += "\nTidak ada event.";
   rows.forEach((e,i)=>{
-    text += "\n" + (i+1) + ". *" + (e.name||"-") + "* (" + (e.status||"-") + ")\n"
+    text += "\n" + (i+1) + ". *" + (e.name||"-").toUpperCase() + "* (" + (e.status||"-") + ")\n"
       + "   📍 " + (e.venue||"-") + " · 🕐 " + (fmtTime(e.time)||"-") + " · 👥 " + (e.pax||"-") + " Pax\n"
       + "   🪑 Setup: " + (e.setup||"-") + " · Sales: " + (e.sales||"-")
       + (e.type ? " · " + e.type : "") + "\n";
@@ -537,7 +537,7 @@ function maybeNotifyToday(){
   if(Number($("sel-month").value)!==d.getMonth() || Number($("sel-year").value)!==d.getFullYear()) return;
   const rows=events.filter(e=>e.dateISO===today);
   const body=rows.length
-    ? rows.map(e=>(fmtTime(e.time)||"-")+" "+(e.name||"-")+" ("+e.venue+")").join("\n")
+    ? rows.map(e=>(fmtTime(e.time)||"-")+" "+(e.name||"-").toUpperCase()+" ("+e.venue+")").join("\n")
     : "Tidak ada event hari ini.";
   showLocalNotification("Check BEO — "+rows.length+" event hari ini", body).then(ok=>{
     if(ok) localStorage.setItem("beo_notified_date",today);
