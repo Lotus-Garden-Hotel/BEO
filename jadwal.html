@@ -535,9 +535,9 @@ function maybeNotifyToday(){
   if(d.getHours()<6) return;
   if(localStorage.getItem("beo_notified_date")===today) return;
   if(Number($("sel-month").value)!==d.getMonth() || Number($("sel-year").value)!==d.getFullYear()) return;
-  const rows=events.filter(e=>e.date===today);
+  const rows=events.filter(e=>e.dateISO===today);
   const body=rows.length
-    ? rows.map(e=>(fmtTime(e.time)||"-")+" "+e.company+" ("+e.venue+")").join("\n")
+    ? rows.map(e=>(fmtTime(e.time)||"-")+" "+(e.name||"-")+" ("+e.venue+")").join("\n")
     : "Tidak ada event hari ini.";
   showLocalNotification("Check BEO — "+rows.length+" event hari ini", body).then(ok=>{
     if(ok) localStorage.setItem("beo_notified_date",today);
