@@ -155,13 +155,14 @@ const MONTHS_ID = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agu
 const PIN_KEY = "beo_info_pin";
 let pin = localStorage.getItem(PIN_KEY) || "";
 let events = [];
+let eventsLoaded = false;
 let tab = "today";
 let selectedDay = null; // ISO yyyy-mm-dd
 const cache = {};
 
 const $ = id => document.getElementById(id);
 const now = new Date();
-const todayISO = toISO(now);
+function todayISO(){ return toISO(new Date()); }
 
 function toISO(d){
   return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
@@ -254,7 +255,7 @@ async function submitPin(){
 async function load(fromGate){
   const year = Number($("sel-year").value), month = Number($("sel-month").value);
   const key = cacheKey();
-  if(cache[key]){ events = cache[key]; if(!fromGate) render(); return true; }
+  if(cache[key]){ events = cache[key]; eventsLoaded = true; fillVenueFilter(); maybeNotifyToday(); if(!fromGate) render(); return true; }
   if(!fromGate) $("view").innerHTML = '<div class="empty">Memuat jadwal…</div>';
   try{
     const res = await fetch(GAS, {
@@ -270,6 +271,7 @@ async function load(fromGate){
       return false;
     }
     events = Array.isArray(data.events) ? data.events : [];
+    eventsLoaded = true;
     cache[key] = events;
     fillVenueFilter(); maybeNotifyToday();
     if(!fromGate) render();
@@ -322,7 +324,7 @@ function render(){
   const view = $("view");
   const list = filtered();
   if(tab==="today"){
-    const day = selectedDay || todayISO;
+    const day = selectedDay || todayISO();
     const rows = list.filter(e=>e.dateISO===day);
     view.innerHTML = '<div class="day-head"><span><b>'+esc(dayLabel(day))+'</b></span><span>'+rows.length+' event</span></div>'
       + (rows.length ? rows.map(card).join("") : '<div class="empty">Tidak ada event pada tanggal ini.</div>');
@@ -360,7 +362,7 @@ function calendarHtml(list){
   for(let d=1; d<=days; d++){
     const iso = toISO(new Date(year, month, d));
     const c = counts[iso]||0;
-    html += '<div class="day'+(iso===todayISO?' today':'')+(iso===selectedDay?' sel':'')+'" data-day="'+iso+'">'
+    html += '<div class="day'+(iso===todayISO()?' today':'')+(iso===selectedDay?' sel':'')+'" data-day="'+iso+'">'
       + '<span class="num">'+d+'</span>'
       + (c?'<span class="cnt">'+c+'</span>':'')
       + '</div>';
@@ -369,7 +371,7 @@ function calendarHtml(list){
 }
 
 async function copyWa(){
-  const day = selectedDay || todayISO;
+  const day = selectedDay || todayISO();
   const rows = filtered().filter(e=>e.dateISO===day);
   let text = "*JADWAL EVENT BEO — " + dayLabel(day).toUpperCase() + "*\n";
   if(!rows.length) text += "\nTidak ada event.";
@@ -527,16 +529,18 @@ async function showLocalNotification(title, body){
 }
 function maybeNotifyToday(){
   if(!("Notification" in window) || Notification.permission!=="granted") return;
+  if(!eventsLoaded) return;
   const d=new Date();
+  const today=todayISO();
   if(d.getHours()<6) return;
-  if(localStorage.getItem("beo_notified_date")===todayISO) return;
+  if(localStorage.getItem("beo_notified_date")===today) return;
   if(Number($("sel-month").value)!==d.getMonth() || Number($("sel-year").value)!==d.getFullYear()) return;
-  const rows=events.filter(e=>e.date===todayISO);
+  const rows=events.filter(e=>e.date===today);
   const body=rows.length
     ? rows.map(e=>(fmtTime(e.time)||"-")+" "+e.company+" ("+e.venue+")").join("\n")
     : "Tidak ada event hari ini.";
   showLocalNotification("Check BEO — "+rows.length+" event hari ini", body).then(ok=>{
-    if(ok) localStorage.setItem("beo_notified_date",todayISO);
+    if(ok) localStorage.setItem("beo_notified_date",today);
   });
 }
 function scheduleDailyNotification(){
@@ -546,7 +550,6 @@ function scheduleDailyNotification(){
   setTimeout(async()=>{
     delete cache[cacheKey()];
     await load();
-    maybeNotifyToday();
     scheduleDailyNotification();
   }, next-d);
 }
@@ -556,6 +559,7 @@ async function enableNotifications(){
   if(perm!=="granted"){ alert("Izin notifikasi belum diberikan. Aktifkan di pengaturan browser/situs."); return; }
   localStorage.removeItem("beo_notified_date");
   await showLocalNotification("Notifikasi Check BEO aktif","Event hari ini akan diberitahukan jam 06.00 saat aplikasi terinstall/terbuka.");
+  await load();
   maybeNotifyToday();
   try{
     const reg=await navigator.serviceWorker.ready;
