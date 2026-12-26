@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BEO Sales — Lotus Garden Hotel</title>
+<meta name="theme-color" content="#0b3d3a">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0b3d3a}
+  #frames{position:fixed;inset:0 0 64px 0}
+  iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;display:none}
+  iframe.active{display:block}
+  #tabs{position:fixed;left:0;right:0;bottom:0;height:64px;display:flex;background:#0b3d3a;
+        padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 12px rgba(0,0,0,.35)}
+  #tabs button{flex:1;background:none;border:0;color:#9fc6c0;font-size:15px;font-weight:600;
+        display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+  #tabs button .ic{font-size:22px;line-height:1}
+  #tabs button.active{color:#f5c542}
+  #loading{position:fixed;inset:0 0 64px 0;display:flex;align-items:center;justify-content:center;
+        color:#e8f3f1;background:#0b3d3a;font-size:15px;z-index:2}
+</style>
+</head>
+<body>
+<div id="loading">Memuat BEO Sales…</div>
+<div id="frames">
+  <iframe id="fr-venue" title="Check Venue" src="venue.html"></iframe>
+  <iframe id="fr-booking" title="Create Booking" data-src="entry.html"></iframe>
+</div>
+<nav id="tabs">
+  <button id="tab-venue" class="active" type="button"><span class="ic">🏨</span>Venue</button>
+  <button id="tab-booking" type="button"><span class="ic">➕</span>Booking</button>
+</nav>
+<script>
+(function(){
+  var venue=document.getElementById('fr-venue'),
+      booking=document.getElementById('fr-booking'),
+      loading=document.getElementById('loading'),
+      tabs={venue:document.getElementById('tab-venue'),booking:document.getElementById('tab-booking')},
+      frames={venue:venue,booking:booking};
+  venue.classList.add('active');
+  venue.addEventListener('load',function(){loading.style.display='none';});
+  function show(name){
+    if(name==='booking'&&!booking.src){booking.src=booking.getAttribute('data-src');}
+    for(var k in frames){frames[k].classList.toggle('active',k===name);tabs[k].classList.toggle('active',k===name);}
+    try{localStorage.setItem('beo_sales_tab',name);}catch(e){}
+  }
+  tabs.venue.addEventListener('click',function(){show('venue');});
+  tabs.booking.addEventListener('click',function(){show('booking');});
+  var last=null;try{last=localStorage.getItem('beo_sales_tab');}catch(e){}
+  if(last==='booking'){show('booking');}
+})();
+</script>
+</body>
+</html>
