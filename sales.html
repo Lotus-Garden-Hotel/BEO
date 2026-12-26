@@ -4,29 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BEO Sales — Lotus Garden Hotel</title>
-<meta name="theme-color" content="#0b3d3a">
+<meta name="theme-color" content="#000000">
 <style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0b3d3a}
-  #frames{position:fixed;inset:0 0 64px 0}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#000}
+  #frames{position:fixed;inset:0 0 76px 0;background:#000}
   iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;display:none}
   iframe.active{display:block}
-  #tabs{position:fixed;left:0;right:0;bottom:0;height:64px;display:flex;background:#0b3d3a;
-        padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 12px rgba(0,0,0,.35)}
-  #tabs button{flex:1;background:none;border:0;color:#9fc6c0;font-size:15px;font-weight:600;
-        display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
-  #tabs button .ic{font-size:22px;line-height:1}
-  #tabs button.active{color:#f5c542}
-  #loading{position:fixed;inset:0 0 64px 0;display:flex;align-items:center;justify-content:center;
-        color:#e8f3f1;background:#0b3d3a;font-size:15px;z-index:2}
+  /* Tab bawah 3D Glass AMOLED: hitam pekat, kaca gradasi hijau-emas, tepi terang + bayangan dalam */
+  #tabs{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));height:60px;
+        display:flex;gap:10px;padding:7px;border-radius:20px;
+        background:linear-gradient(145deg,rgba(20,60,52,.92),rgba(4,18,15,.96) 55%,rgba(30,24,6,.94));
+        border:1px solid rgba(245,197,66,.45);
+        box-shadow:0 10px 28px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.35),inset 0 -8px 16px rgba(0,0,0,.55);
+        backdrop-filter:blur(14px)}
+  #tabs button{flex:1;border-radius:14px;cursor:pointer;color:#a8d8cf;font-size:15px;font-weight:700;
+        display:flex;align-items:center;justify-content:center;gap:8px;
+        background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.03) 45%,rgba(0,0,0,.35));
+        border:1px solid rgba(255,255,255,.18);
+        box-shadow:0 4px 10px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.4),inset 0 -4px 8px rgba(0,0,0,.45);
+        transition:transform .08s ease}
+  #tabs button:active{transform:translateY(2px) scale(.98)}
+  #tabs button .ic{font-size:21px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+  #tabs button.active{color:#ffe9a8;border-color:rgba(245,197,66,.85);
+        background:linear-gradient(160deg,rgba(245,197,66,.38),rgba(16,80,66,.55) 50%,rgba(0,0,0,.5));
+        box-shadow:inset 0 2px 8px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.5),0 0 0 1px rgba(245,197,66,.35),0 6px 14px rgba(0,0,0,.55)}
+  #loading{position:fixed;inset:0 0 76px 0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;
+        color:#e8f3f1;background:radial-gradient(120% 90% at 50% 30%,#123c34 0%,#000 70%);font-size:15px;z-index:2}
+  #loading .lotus{font-size:52px;filter:drop-shadow(0 6px 14px rgba(245,197,66,.45))}
+  #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(16px);opacity:0;pointer-events:none;
+        background:linear-gradient(160deg,rgba(30,70,60,.95),rgba(5,20,16,.97));color:#ffe9a8;font-size:14px;font-weight:600;
+        padding:11px 18px;border-radius:14px;border:1px solid rgba(245,197,66,.55);
+        box-shadow:0 10px 24px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.35);transition:all .22s ease;z-index:5;white-space:nowrap}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
 </head>
 <body>
-<div id="loading">Memuat BEO Sales…</div>
+<div id="loading"><div class="lotus">🪷</div><div>Memuat BEO Sales…</div></div>
 <div id="frames">
   <iframe id="fr-venue" title="Check Venue" src="venue.html"></iframe>
   <iframe id="fr-booking" title="Create Booking" data-src="entry.html"></iframe>
 </div>
+<div id="toast">Tekan Back sekali lagi untuk keluar</div>
 <nav id="tabs">
   <button id="tab-venue" class="active" type="button"><span class="ic">🏨</span>Venue</button>
   <button id="tab-booking" type="button"><span class="ic">➕</span>Booking</button>
@@ -36,6 +55,7 @@
   var venue=document.getElementById('fr-venue'),
       booking=document.getElementById('fr-booking'),
       loading=document.getElementById('loading'),
+      toast=document.getElementById('toast'),
       tabs={venue:document.getElementById('tab-venue'),booking:document.getElementById('tab-booking')},
       frames={venue:venue,booking:booking};
   venue.classList.add('active');
@@ -49,6 +69,21 @@
   tabs.booking.addEventListener('click',function(){show('booking');});
   var last=null;try{last=localStorage.getItem('beo_sales_tab');}catch(e){}
   if(last==='booking'){show('booking');}
+  /* Back 2x untuk keluar: Back pertama menampilkan peringatan, kedua dalam 2 detik keluar.
+     Di tab Booking, Back pertama kembali ke Venue dulu. */
+  var armed=false,armTimer=null;
+  history.pushState({beoSales:1},'');
+  window.addEventListener('popstate',function(){
+    if(tabs.booking.classList.contains('active')&&!armed){
+      show('venue');history.pushState({beoSales:1},'');return;
+    }
+    if(!armed){
+      armed=true;toast.classList.add('show');history.pushState({beoSales:1},'');
+      armTimer=setTimeout(function(){armed=false;toast.classList.remove('show');},2000);
+    }else{
+      clearTimeout(armTimer);history.back();
+    }
+  });
 })();
 </script>
 </body>
