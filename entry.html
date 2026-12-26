@@ -2311,7 +2311,10 @@ function validate() {
 }
 
 // ─── CHECK VENUE ───────────────────────────────────────────────────────────
+let _checkSeq = 0;
+let _checkFailed = false;
 async function onDateVenueChange() {
+  const _seq = ++_checkSeq;
   const d = val('f-date'), v = val('f-venue');
   const banner = document.getElementById('avail-banner');
   const body   = document.getElementById('form-body');
@@ -2322,6 +2325,8 @@ async function onDateVenueChange() {
 
   try {
     const res = await gas({ action:'CHECK', date:d, venue:v, sheetName:monthName(d) });
+    if (_seq !== _checkSeq) return; // respons cek lama, abaikan
+    _checkFailed = false;
     body.classList.add('unlocked');
     hideNewSlotBtn(); // reset dulu
 
@@ -2349,18 +2354,35 @@ async function onDateVenueChange() {
       banner.className   = 'status-banner available';
       hide('btn-force');
       showNewSlotBtn();
-      if (!editMode && !isDuplicateMode) clearFields();
+      if (editMode && !isDuplicateMode && (d !== origDate || v !== origVenue)) {
+        editMode=false; origDate=''; origVenue=''; currentSource='AUTO';
+        lockForm(false); hide('btn-delete'); hide('btn-duplicate'); clearFields();
+      } else if (!editMode && !isDuplicateMode) clearFields();
 
     } else {
       // Kosong total
       banner.textContent = '✓  Venue Tersedia';
       banner.className   = 'status-banner available';
       hide('btn-force');
-      if (!editMode && !isDuplicateMode) clearFields();
+      if (editMode && !isDuplicateMode && (d !== origDate || v !== origVenue)) {
+        const pindah = await showConfirm({icon:'↗',title:'Pindah Booking Lama?',
+          msg:'Form berisi booking lama ('+esc(val('f-customer'))+').<br><br><strong>Ya</strong> = booking lama DIPINDAH ke tanggal/venue ini.<br><strong>Tidak</strong> = buat booking BARU, booking lama tetap di tempatnya.',
+          yesLabel:'Ya, Pindah',dangerous:true});
+        if (_seq !== _checkSeq) return;
+        if (!pindah) {
+          editMode=false; origDate=''; origVenue=''; currentSource='AUTO';
+          lockForm(false); hide('btn-delete'); hide('btn-duplicate'); clearFields();
+          toast('✦ Mode booking baru — booking lama tidak diubah','info',3500);
+        }
+      } else if (!editMode && !isDuplicateMode) clearFields();
     }
   } catch(e) {
-    banner.textContent = '✗ Offline — ' + e.message;
+    if (_seq !== _checkSeq) return;
+    _checkFailed = true;
+    banner.textContent = '✗ Offline — ' + e.message + ' · Sync dikunci, cek ulang tanggal/venue';
     banner.className   = 'status-banner occupied';
+    lockForm(true);
+    const _unl=document.getElementById('btn-unlock'); if(_unl)_unl.style.display='none';
   }
 }
 
@@ -2381,6 +2403,7 @@ function fillForm(data, date, venue) {
   set('f-pax',      data.pax      || '');
   setPrice(data.price || ''); // [FIX-PRICE] gunakan setPrice agar format konsisten
   calcRevenue(); onStatusChange();
+  if ((data.status||'').toUpperCase() === 'TENTATIVE') lockForm(true);
   // Update warna status saat form diisi dari cloud
   _updateStatusColor(val('f-status'));
   // Tampilkan duplikat — tapi disable jika status bukan TENTATIVE/CONFIRM
@@ -2538,6 +2561,7 @@ function closeForce() { document.getElementById('modal-force').classList.remove(
 // ─── SUBMIT ────────────────────────────────────────────────────────────────
 async function submitData() {
   if (_formLocked) return; // [FIX-LOCK] jangan submit jika form masih locked
+  if (_checkFailed) { toast('⚠ Cek ketersediaan gagal — pilih ulang tanggal/venue dulu','error',4000); return; }
   if (!validate()) return;
   setBtn('btn-sync', true);
   const d = val('f-date'), v = val('f-venue');
@@ -3158,7 +3182,7 @@ function resetForm(full) {
 }
 
 function clearFields() {
-  ['f-customer','f-status','f-package','f-time','f-setup','f-pax','f-price','f-price-display',
+  ['f-customer','f-status','f-package','f-sales','f-time','f-setup','f-pax','f-price','f-price-display',
    'f-event-title','f-contact','f-phone','f-notes'].forEach(id=>set(id,''));
   document.getElementById('rev-display').textContent = 'Rp 0';
 }

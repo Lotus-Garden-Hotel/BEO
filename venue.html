@@ -1176,11 +1176,13 @@ function closePopup(){document.getElementById('popup').classList.remove('show');
 
 function goEntry(date,venue,month){
   const yr=getSelYear();
-  const base=window.location.href.replace(/[^\/]*$/,'');
-  window.open(base+'entry.html?prefill_date='+encodeURIComponent(date)
+  const rel='entry.html?prefill_date='+encodeURIComponent(date)
     +'&prefill_venue='+encodeURIComponent(venue)
     +'&prefill_month='+encodeURIComponent(month)
-    +'&prefill_year='+encodeURIComponent(yr),'_blank');
+    +'&prefill_year='+encodeURIComponent(yr);
+  if(window.parent!==window){window.parent.postMessage({type:'beo-open-booking',url:rel},location.origin);return;}
+  const base=window.location.href.replace(/[^\/]*$/,'');
+  window.open(base+rel,'_blank');
 }
 
 // ══ UTILS ══
@@ -1344,13 +1346,12 @@ function closeStatDrawer(){
 function goEntryEdit(day,venue,month){
   const base=window.location.href.replace(/[^\/]*$/,'');
   const yr=getSelYear();
-  window.open(
-    base+'entry.html?prefill_date='+encodeURIComponent(day)
+  const rel='entry.html?prefill_date='+encodeURIComponent(day)
     +'&prefill_venue='+encodeURIComponent(venue)
     +'&prefill_month='+encodeURIComponent(month)
-    +'&prefill_year='+encodeURIComponent(yr),
-    '_blank'
-  );
+    +'&prefill_year='+encodeURIComponent(yr);
+  if(window.parent!==window){window.parent.postMessage({type:'beo-open-booking',url:rel},location.origin);return;}
+  window.open(base+rel,'_blank');
 }
 
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}

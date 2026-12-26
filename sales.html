@@ -67,6 +67,14 @@
   }
   tabs.venue.addEventListener('click',function(){show('venue');});
   tabs.booking.addEventListener('click',function(){show('booking');});
+  /* Tap isi di Venue: buka Booking di tab shell ini, bukan tab baru */
+  window.addEventListener('message',function(e){
+    if(e.origin!==location.origin)return;
+    var d=e.data||{};
+    if(d.type==='beo-open-booking'&&typeof d.url==='string'&&d.url.indexOf('entry.html')===0){
+      booking.src=d.url;show('booking');
+    }
+  });
   var last=null;try{last=localStorage.getItem('beo_sales_tab');}catch(e){}
   if(last==='booking'){show('booking');}
   /* Back 2x untuk keluar: Back pertama menampilkan peringatan, kedua dalam 2 detik keluar.
