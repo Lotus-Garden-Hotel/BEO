@@ -1,5 +1,5 @@
 // Service worker — Jadwal Event BEO PWA (scope khusus jadwal.html)
-const CACHE = "jadwal-beo-v1";
+const CACHE = "jadwal-beo-v2";
 const SHELL = ["/BEO/jadwal.html", "/BEO/jadwal.webmanifest"];
 
 self.addEventListener("install", event => {

@@ -56,6 +56,17 @@
   .cal .num{font-weight:700;font-size:13px}
   .cal .cnt{position:absolute;right:4px;bottom:4px;background:var(--accent);color:#04202b;font-size:10px;font-weight:800;border-radius:999px;padding:0 6px}
   .cal .blank{background:transparent;border:none;cursor:default}
+  .cal .day:hover{border-color:var(--accent)}
+  #cal-tip{position:fixed;z-index:40;width:min(320px,calc(100vw - 16px));background:var(--card2);border:1px solid var(--accent);border-radius:14px;padding:10px 12px;box-shadow:0 12px 32px rgba(0,0,0,.55);pointer-events:none;opacity:0;transition:opacity .12s ease}
+  #cal-tip.show{opacity:1}
+  #cal-tip .tip-head{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--border);padding-bottom:6px;margin-bottom:6px}
+  #cal-tip .tip-head b{color:var(--text)}
+  #cal-tip .tip-ev{padding:5px 0;border-bottom:1px solid rgba(148,163,184,.14)}
+  #cal-tip .tip-ev:last-child{border-bottom:none;padding-bottom:0}
+  #cal-tip .tip-name{font-size:13px;font-weight:800;line-height:1.25;text-transform:uppercase}
+  #cal-tip .tip-meta{font-size:12px;color:var(--muted);line-height:1.45;margin-top:1px}
+  #cal-tip .tip-meta b{color:var(--text)}
+  #cal-tip .tip-empty{font-size:12.5px;color:var(--muted);text-align:center;padding:4px 0 2px}
   #gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
   #gate .box{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:24px 22px;max-width:330px;width:100%;text-align:center}
   #gate img{width:96px;height:96px;border-radius:24px}
@@ -330,12 +341,20 @@ function render(){
       + (rows.length ? rows.map(card).join("") : '<div class="empty">Tidak ada event pada tanggal ini.</div>');
   } else if(tab==="cal"){
     view.innerHTML = calendarHtml(list);
+    const byDay = {};
+    list.forEach(e=>{ (byDay[e.dateISO]=byDay[e.dateISO]||[]).push(e); });
+    const canHover = window.matchMedia("(hover:hover) and (pointer:fine)").matches;
     view.querySelectorAll(".day[data-day]").forEach(el=>{
       el.addEventListener("click",()=>{
+        hideCalTip();
         selectedDay = el.dataset.day;
         setTab("today");
         render();
       });
+      if(canHover){
+        el.addEventListener("mouseenter",()=>showCalTip(el, byDay[el.dataset.day]||[]));
+        el.addEventListener("mouseleave",hideCalTip);
+      }
     });
   } else {
     view.innerHTML = '<div class="day-head"><span><b>'+esc(MONTHS_ID[Number($("sel-month").value)])+' '+esc($("sel-year").value)+'</b></span><span>'+list.length+' event</span></div>' + '<p class="hide">'+list.length+' event — '
@@ -347,6 +366,45 @@ function render(){
 function dayLabel(iso){
   const d = new Date(iso+"T00:00:00");
   return d.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+}
+
+let calTipEl = null;
+function hideCalTip(){ if(calTipEl) calTipEl.classList.remove("show"); }
+function showCalTip(cell, rows){
+  if(!calTipEl){
+    calTipEl = document.createElement("div");
+    calTipEl.id = "cal-tip";
+    document.body.appendChild(calTipEl);
+    window.addEventListener("scroll", hideCalTip, {passive:true});
+    window.addEventListener("resize", hideCalTip);
+  }
+  const iso = cell.dataset.day;
+  let html = '<div class="tip-head"><b>'+esc(dayLabel(iso))+'</b><span>'+rows.length+' event</span></div>';
+  if(!rows.length){
+    html += '<div class="tip-empty">Tidak ada event</div>';
+  } else {
+    html += rows.map(e=>{
+      const st = (e.status||"").toUpperCase();
+      return '<div class="tip-ev"><div class="tip-name">'+esc(e.name||"-")+'</div>'
+        + '<div class="tip-meta">📍 <b>'+esc(e.venue||"-")+'</b> · 🕐 <b>'+esc(fmtTime(e.time)||"-")+'</b>'
+        + (e.pax?' · 👥 <b>'+esc(e.pax)+' Pax</b>':'')
+        + (st?' · <span class="badge '+esc(st)+'">'+esc(st)+'</span>':'')
+        + (e.type?'<br>'+esc(e.type):'')
+        + (e.sales?' · Sales: <b>'+esc(e.sales)+'</b>':'')
+        + '</div></div>';
+    }).join("");
+  }
+  calTipEl.innerHTML = html;
+  calTipEl.classList.add("show");
+  const r = cell.getBoundingClientRect();
+  const tw = calTipEl.offsetWidth, th = calTipEl.offsetHeight, gap = 8;
+  let left = r.left + r.width/2 - tw/2;
+  left = Math.max(gap, Math.min(left, window.innerWidth - tw - gap));
+  let top = r.bottom + gap;
+  if(top + th > window.innerHeight - gap) top = r.top - th - gap;
+  top = Math.max(gap, top);
+  calTipEl.style.left = left + "px";
+  calTipEl.style.top = top + "px";
 }
 
 function calendarHtml(list){
@@ -367,7 +425,7 @@ function calendarHtml(list){
       + (c?'<span class="cnt">'+c+'</span>':'')
       + '</div>';
   }
-  return html + '</div><p class="meta" style="margin-top:12px">Ketuk tanggal untuk melihat event hari itu.</p>';
+  return html + '</div><p class="meta" style="margin-top:12px">Arahkan kursor ke tanggal untuk melihat daftar event, ketuk tanggal untuk membuka hari itu.</p>';
 }
 
 async function copyWa(){
