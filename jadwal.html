@@ -50,7 +50,7 @@
   .empty{text-align:center;color:var(--muted);padding:36px 16px;font-size:13px}
   .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
   .cal .dow{text-align:center;font-size:10px;color:var(--muted);padding:2px 0}
-  .cal .day{background:var(--card);border:1px solid var(--border);border-radius:10px;min-height:46px;padding:5px;cursor:pointer;position:relative}
+  .cal .day{background:var(--card);border:1px solid var(--border);border-radius:10px;min-height:46px;padding:5px;cursor:pointer;position:relative;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
   .cal .day.today{border-color:var(--gold)}
   .cal .day.sel{background:var(--card2);border-color:var(--accent)}
   .cal .num{font-weight:700;font-size:13px}
@@ -345,7 +345,10 @@ function render(){
     list.forEach(e=>{ (byDay[e.dateISO]=byDay[e.dateISO]||[]).push(e); });
     const canHover = window.matchMedia("(hover:hover) and (pointer:fine)").matches;
     view.querySelectorAll(".day[data-day]").forEach(el=>{
+      let lpTimer = null, lpFiredAt = 0, lpX = 0, lpY = 0, lpActive = false;
+      const lpCancel = ()=>{ if(lpTimer){ clearTimeout(lpTimer); lpTimer = null; } };
       el.addEventListener("click",()=>{
+        if(Date.now() - lpFiredAt < 700) return; // klik sisa sesudah tekan lama: abaikan
         hideCalTip();
         selectedDay = el.dataset.day;
         setTab("today");
@@ -355,6 +358,25 @@ function render(){
         el.addEventListener("mouseenter",()=>showCalTip(el, byDay[el.dataset.day]||[]));
         el.addEventListener("mouseleave",hideCalTip);
       }
+      // HP/sentuh: tekan lama tanggal = daftar event melayang, seperti hover di PC
+      el.addEventListener("touchstart",ev=>{
+        const t = ev.touches[0]; if(!t) return;
+        lpX = t.clientX; lpY = t.clientY;
+        lpCancel();
+        lpTimer = setTimeout(()=>{
+          lpTimer = null;
+          lpFiredAt = Date.now(); lpActive = true;
+          if(navigator.vibrate) navigator.vibrate(10);
+          showCalTip(el, byDay[el.dataset.day]||[]);
+        }, 450);
+      },{passive:true});
+      el.addEventListener("touchmove",ev=>{
+        const t = ev.touches[0]; if(!t) return;
+        if(Math.abs(t.clientX-lpX) > 10 || Math.abs(t.clientY-lpY) > 10){ lpCancel(); if(lpActive){ lpActive = false; lpFiredAt = Date.now(); } hideCalTip(); }
+      },{passive:true});
+      el.addEventListener("touchend",()=>{ lpCancel(); if(lpActive){ lpActive = false; lpFiredAt = Date.now(); hideCalTip(); } },{passive:true});
+      el.addEventListener("touchcancel",()=>{ lpCancel(); lpActive = false; hideCalTip(); },{passive:true});
+      el.addEventListener("contextmenu",ev=>ev.preventDefault());
     });
   } else {
     view.innerHTML = '<div class="day-head"><span><b>'+esc(MONTHS_ID[Number($("sel-month").value)])+' '+esc($("sel-year").value)+'</b></span><span>'+list.length+' event</span></div>' + '<p class="hide">'+list.length+' event — '
@@ -377,6 +399,9 @@ function showCalTip(cell, rows){
     document.body.appendChild(calTipEl);
     window.addEventListener("scroll", hideCalTip, {passive:true});
     window.addEventListener("resize", hideCalTip);
+    document.addEventListener("touchstart",ev=>{
+      if(calTipEl.classList.contains("show") && !(ev.target.closest && ev.target.closest(".day"))) hideCalTip();
+    },{passive:true});
   }
   const iso = cell.dataset.day;
   let html = '<div class="tip-head"><b>'+esc(dayLabel(iso))+'</b><span>'+rows.length+' event</span></div>';
@@ -425,7 +450,7 @@ function calendarHtml(list){
       + (c?'<span class="cnt">'+c+'</span>':'')
       + '</div>';
   }
-  return html + '</div><p class="meta" style="margin-top:12px">Arahkan kursor ke tanggal untuk melihat daftar event, ketuk tanggal untuk membuka hari itu.</p>';
+  return html + '</div><p class="meta" style="margin-top:12px">Di PC arahkan kursor ke tanggal, di HP tekan lama tanggal untuk melihat daftar event. Ketuk tanggal untuk membuka hari itu.</p>';
 }
 
 async function copyWa(){
